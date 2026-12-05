@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>딥테크 신규 상장 주간 기록</title>
+<meta name="description" content="미국 신규 상장 기업 중 딥테크 분야만 주 단위로 모은 기록">
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --text: #1d2330; --sub: #5d6676; --line: #e3e6eb;
+    --accent: #2f5bd3; --accent-soft: #e8eefc; --empty: #9aa3b2;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #14171c; --card: #1d2128; --text: #e8eaee; --sub: #a3abb8; --line: #2d323b;
+            --accent: #7ea2ff; --accent-soft: #24304d; --empty: #6c7482; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif; line-height: 1.55; }
+  main { max-width: 760px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { font-size: 1.5rem; margin: 0 0 6px; }
+  .lead { color: var(--sub); margin: 0 0 18px; font-size: .95rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 22px; }
+  .chip { border: 1px solid var(--line); background: var(--card); color: var(--sub); border-radius: 999px;
+          padding: 4px 11px; font-size: .85rem; cursor: pointer; }
+  .chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .month { margin: 26px 0 8px; font-size: 1.05rem; color: var(--sub); font-weight: 600; }
+  .week { background: var(--card); border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; overflow: hidden; }
+  .week > button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 13px 15px; border: 0;
+                   background: none; color: inherit; font: inherit; cursor: pointer; text-align: left; }
+  .week > button:hover { background: var(--accent-soft); }
+  .wlabel { font-weight: 600; }
+  .wrange { color: var(--sub); font-size: .88rem; }
+  .count { margin-left: auto; font-size: .85rem; font-weight: 600; color: var(--accent);
+           background: var(--accent-soft); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+  .count.zero { color: var(--empty); background: transparent; font-weight: 400; }
+  .arrow { color: var(--sub); transition: transform .15s; }
+  .week.open .arrow { transform: rotate(90deg); }
+  .body { display: none; border-top: 1px solid var(--line); padding: 6px 15px 12px; }
+  .week.open .body { display: block; }
+  .co { padding: 12px 0; border-bottom: 1px dashed var(--line); }
+  .co:last-of-type { border-bottom: 0; }
+  .co-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 8px; }
+  .name { font-weight: 700; font-size: 1.02rem; }
+  .ticker { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; color: var(--sub); text-decoration: none; }
+  .ticker:hover { color: var(--accent); text-decoration: underline; }
+  .area { font-size: .78rem; border: 1px solid var(--accent); color: var(--accent); border-radius: 4px; padding: 0 6px; }
+  .summary { margin: 5px 0 4px; }
+  .meta { color: var(--sub); font-size: .82rem; }
+  .none { color: var(--sub); padding: 10px 0 4px; font-size: .92rem; }
+  .stat { color: var(--empty); font-size: .8rem; margin-top: 8px; }
+  footer { margin-top: 36px; color: var(--sub); font-size: .8rem; }
+  footer p { margin: 4px 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>딥테크 신규 상장 주간 기록</h1>
+  <p class="lead">미국 신규 상장 기업 중 반도체·AI 인프라·양자·로보틱스·우주항공·첨단소재·에너지 기술·신약 플랫폼 분야만 모았습니다.
+    2026년 1월부터 매주 토요일에 자동으로 추가됩니다. 주를 누르면 기업과 사업 설명이 나옵니다.</p>
+  <div class="chips" id="chips" role="group" aria-label="분야 고르기"></div>
+  <div id="list"><p class="none">불러오는 중…</p></div>
+  <footer>
+    <p id="updated"></p>
+    <p>상장 목록: Nasdaq IPO 캘린더(공모가 확정 기준). 사업 설명과 분야 분류는 공개 기업 소개를 바탕으로 AI가 요약한 것이라 틀릴 수 있습니다.</p>
+    <p>SPAC(기업 인수 목적 회사)과 보통주가 아닌 상품은 뺐습니다. 투자 권유가 아닙니다.</p>
+  </footer>
+</main>
+<script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money = s => {
+  const n = Number(String(s).replace(/[$,]/g, ""));
+  if (!n) return "";
+  return n >= 1e8 ? `${Math.round(n / 1e8).toLocaleString("ko-KR")}억 달러` : `${Math.round(n / 1e4).toLocaleString("ko-KR")}만 달러`;
+};
+const md = iso => { const [, m, d] = iso.split("-").map(Number); return `${m}/${d}`; };
+let data, area = "전체";
+const opened = new Set();
+
+function companyHtml(c) {
+  const meta = [`공모가 확정 ${md(c.date)}`, c.exchange, c.price ? `공모가 $${c.price}` : "", money(c.deal_size) ? `조달 ${money(c.deal_size)}` : ""]
+    .filter(Boolean).join(" · ");
+  return `<div class="co">
+    <div class="co-head"><span class="name">${esc(c.company)}</span>
+      <a class="ticker" href="https://finviz.com/quote.ashx?t=${encodeURIComponent(c.ticker)}" target="_blank" rel="noopener">${esc(c.ticker)}</a>
+      <span class="area">${esc(c.area)}</span></div>
+    <p class="summary">${esc(c.summary)}</p>
+    <div class="meta">${esc(meta)}</div></div>`;
+}
+
+function render() {
+  const list = document.getElementById("list");
+  let html = "", lastMonth = "";
+  for (const w of data.weeks) {
+    const cos = w.companies.filter(c => area === "전체" || c.area === area);
+    const month = `${w.year}년 ${w.month}월`;
+    if (month !== lastMonth) { html += `<h2 class="month">${month}</h2>`; lastMonth = month; }
+    const n = cos.length;
+    const stat = `이 주 전체 상장 ${w.total}건${w.spac ? ` (SPAC ${w.spac}건 포함)` : ""}${w.pending ? `, 분류 대기 ${w.pending}건` : ""}`;
+    html += `<section class="week${opened.has(w.key) ? " open" : ""}" data-key="${w.key}">
+      <button type="button" aria-expanded="${opened.has(w.key)}">
+        <span class="arrow">▶</span><span class="wlabel">${w.label}</span>
+        <span class="wrange">${md(w.start)}~${md(w.end)}</span>
+        <span class="count${n ? "" : " zero"}">${n ? `${n}건` : "없음"}</span></button>
+      <div class="body">${n ? cos.map(companyHtml).join("") : `<p class="none">${area === "전체" ? "딥테크" : esc(area)} 분야 신규 상장이 없었습니다.</p>`}
+        <p class="stat">${stat}</p></div></section>`;
+  }
+  list.innerHTML = html || `<p class="none">아직 자료가 없습니다.</p>`;
+}
+
+document.getElementById("list").addEventListener("click", e => {
+  const btn = e.target.closest(".week > button");
+  if (!btn) return;
+  const sec = btn.parentElement, key = sec.dataset.key;
+  opened.has(key) ? opened.delete(key) : opened.add(key);
+  sec.classList.toggle("open");
+  btn.setAttribute("aria-expanded", opened.has(key));
+});
+
+function renderChips() {
+  const counts = {};
+  data.weeks.forEach(w => w.companies.forEach(c => counts[c.area] = (counts[c.area] || 0) + 1));
+  const total = Object.values(counts).reduce((a, b) => a + b, 0);
+  const items = [["전체", total], ...data.areas.filter(a => counts[a]).map(a => [a, counts[a]])];
+  const box = document.getElementById("chips");
+  box.innerHTML = items.map(([a, n]) => `<button type="button" class="chip" aria-pressed="${a === area}" data-area="${esc(a)}">${esc(a)} ${n}</button>`).join("");
+  box.onclick = e => {
+    const b = e.target.closest(".chip");
+    if (!b) return;
+    area = b.dataset.area;
+    box.querySelectorAll(".chip").forEach(x => x.setAttribute("aria-pressed", x.dataset.area === area));
+    render();
+  };
+}
+
+fetch(`data.json?t=${Date.now()}`).then(r => r.json()).then(d => {
+  data = d;
+  const firstWithData = d.weeks.find(w => w.companies.length);
+  if (d.weeks[0]) opened.add(d.weeks[0].key);
+  if (firstWithData) opened.add(firstWithData.key);
+  document.getElementById("updated").textContent = `마지막 갱신: ${d.updated.replace("T", " ")} (한국 시간)`;
+  renderChips();
+  render();
+}).catch(() => { document.getElementById("list").innerHTML = `<p class="none">자료를 불러오지 못했습니다.</p>`; });
+</script>
+</body>
+</html>
