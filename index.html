@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>딥테크 신규 상장 주간 기록</title>
 <meta name="description" content="미국 신규 상장 기업 중 딥테크 분야만 주 단위로 모은 기록">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2f5bd3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="딥테크 IPO">
 <style>
   :root {
     --bg: #f6f7f9; --card: #fff; --text: #1d2330; --sub: #5d6676; --line: #e3e6eb;
@@ -51,19 +58,26 @@
   .stat { color: var(--empty); font-size: .8rem; margin-top: 8px; }
   footer { margin-top: 36px; color: var(--sub); font-size: .8rem; }
   footer p { margin: 4px 0; }
+  .star { margin-left: auto; border: 0; background: none; cursor: pointer; font-size: 1.25rem; line-height: 1;
+          color: var(--empty); padding: 2px 4px; }
+  .star[aria-pressed="true"] { color: #f2b300; }
+  .chip.fav[aria-pressed="false"] { color: #b88700; border-color: #f2c94c; }
+  .weektag { font-size: .78rem; color: var(--sub); }
+  .favbox { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 4px 15px 10px; }
 </style>
 </head>
 <body>
 <main>
   <h1>딥테크 신규 상장 주간 기록</h1>
   <p class="lead">미국 신규 상장 기업 중 반도체·AI 인프라·양자·로보틱스·우주항공·첨단소재·에너지 기술·신약 플랫폼 분야만 모았습니다.
-    2026년 1월부터 매주 토요일에 자동으로 추가됩니다. 주를 누르면 기업과 사업 설명이 나옵니다.</p>
+    2026년 1월부터 매주 토요일에 자동으로 추가됩니다. 주를 누르면 기업과 사업 설명이 나옵니다. 기업 옆 ☆를 누르면 「관심」에 따로 모입니다.</p>
   <div class="chips" id="chips" role="group" aria-label="분야 고르기"></div>
   <div id="list"><p class="none">불러오는 중…</p></div>
   <footer>
     <p id="updated"></p>
     <p>상장 목록: Nasdaq IPO 캘린더(공모가 확정 기준). 사업 설명과 분야 분류는 공개 기업 소개를 바탕으로 AI가 요약한 것이라 틀릴 수 있습니다.</p>
     <p>SPAC(기업 인수 목적 회사)과 보통주가 아닌 상품은 뺐습니다. 투자 권유가 아닙니다.</p>
+    <p>관심 표시는 지금 쓰는 브라우저에만 저장됩니다. 다른 기기에서는 따로 표시해야 합니다.</p>
   </footer>
 </main>
 <script>
@@ -76,20 +90,33 @@ const money = s => {
 const md = iso => { const [, m, d] = iso.split("-").map(Number); return `${m}/${d}`; };
 let data, area = "전체";
 const opened = new Set();
+const FAV_KEY = "ipo-deeptech:favorites";
+const favs = new Set(JSON.parse(localStorage.getItem(FAV_KEY) || "[]"));
+const cid = c => `${c.ticker}|${c.date}`;
+const saveFavs = () => localStorage.setItem(FAV_KEY, JSON.stringify([...favs]));
 
-function companyHtml(c) {
+function companyHtml(c, weekLabel) {
   const meta = [`공모가 확정 ${md(c.date)}`, c.exchange, c.price ? `공모가 $${c.price}` : "", money(c.deal_size) ? `조달 ${money(c.deal_size)}` : ""]
     .filter(Boolean).join(" · ");
   return `<div class="co">
     <div class="co-head"><span class="name">${esc(c.company)}</span>
       <a class="ticker" href="https://finviz.com/quote.ashx?t=${encodeURIComponent(c.ticker)}" target="_blank" rel="noopener">${esc(c.ticker)}</a>
-      <span class="area">${esc(c.area)}</span></div>
+      <span class="area">${esc(c.area)}</span>${weekLabel ? `<span class="weektag">${esc(weekLabel)}</span>` : ""}
+      <button type="button" class="star" data-id="${esc(cid(c))}" aria-pressed="${favs.has(cid(c))}"
+        aria-label="${favs.has(cid(c)) ? "관심 해제" : "관심 기업으로 표시"}" title="${favs.has(cid(c)) ? "관심 해제" : "관심 기업으로 표시"}">${favs.has(cid(c)) ? "★" : "☆"}</button></div>
     <p class="summary">${esc(c.summary)}</p>
     <div class="meta">${esc(meta)}</div></div>`;
 }
 
 function render() {
   const list = document.getElementById("list");
+  if (area === "관심") {
+    const items = data.weeks.flatMap(w => w.companies.filter(c => favs.has(cid(c))).map(c => [c, w.label]));
+    list.innerHTML = items.length
+      ? `<div class="favbox">${items.map(([c, label]) => companyHtml(c, label)).join("")}</div>`
+      : `<p class="none">아직 관심 기업이 없습니다. 기업 옆 ☆를 누르면 여기에 모입니다.</p>`;
+    return;
+  }
   let html = "", lastMonth = "";
   for (const w of data.weeks) {
     const cos = w.companies.filter(c => area === "전체" || c.area === area);
@@ -109,6 +136,15 @@ function render() {
 }
 
 document.getElementById("list").addEventListener("click", e => {
+  const star = e.target.closest(".star");
+  if (star) {
+    const id = star.dataset.id;
+    favs.has(id) ? favs.delete(id) : favs.add(id);
+    saveFavs();
+    renderChips();
+    render();
+    return;
+  }
   const btn = e.target.closest(".week > button");
   if (!btn) return;
   const sec = btn.parentElement, key = sec.dataset.key;
@@ -121,9 +157,11 @@ function renderChips() {
   const counts = {};
   data.weeks.forEach(w => w.companies.forEach(c => counts[c.area] = (counts[c.area] || 0) + 1));
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  const items = [["전체", total], ...data.areas.filter(a => counts[a]).map(a => [a, counts[a]])];
+  const known = new Set(data.weeks.flatMap(w => w.companies.map(cid)));
+  const favCount = [...favs].filter(id => known.has(id)).length;
+  const items = [["전체", total], ["관심", favCount], ...data.areas.filter(a => counts[a]).map(a => [a, counts[a]])];
   const box = document.getElementById("chips");
-  box.innerHTML = items.map(([a, n]) => `<button type="button" class="chip" aria-pressed="${a === area}" data-area="${esc(a)}">${esc(a)} ${n}</button>`).join("");
+  box.innerHTML = items.map(([a, n]) => `<button type="button" class="chip${a === "관심" ? " fav" : ""}" aria-pressed="${a === area}" data-area="${esc(a)}">${a === "관심" ? "★ " : ""}${esc(a)} ${n}</button>`).join("");
   box.onclick = e => {
     const b = e.target.closest(".chip");
     if (!b) return;
