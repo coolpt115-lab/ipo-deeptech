@@ -4568,5 +4568,18 @@
   "summary": "기업 인수 및 합병을 유일한 목적으로 설립된 특수목적인수회사(SPAC)입니다.",
   "reason": "기업 인수를 목적으로 설립된 SPAC임",
   "model": "gemini-3.8-flash"
+ },
+ "1401430-119311": {
+  "id": "1401430-119311",
+  "ticker": "FBLLU",
+  "company": "Football Manager SPAC Inc.",
+  "date": "2026-12-04",
+  "exchange": "NASDAQ Global",
+  "price": "10.00",
+  "deal_size": "$80,000,000",
+  "sector": "",
+  "industry": "",
+  "description": "",
+  "skip": "SPAC"
  }
 }
